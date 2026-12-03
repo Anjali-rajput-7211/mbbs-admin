@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 650" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#93e4c1" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#3baea0" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="coatGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <linearGradient id="scrubsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3baea0" />
+      <stop offset="100%" stop-color="#118a7e" />
+    </linearGradient>
+    <linearGradient id="tealGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3baea0" />
+      <stop offset="100%" stop-color="#1f6f78" />
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#1f6f78" flood-opacity="0.18" />
+    </filter>
+  </defs>
+
+  <!-- Ambient Organic Circles in Mint & Teal -->
+  <circle cx="340" cy="300" r="230" fill="url(#bgGlow)" />
+  <circle cx="480" cy="180" r="70" fill="#93e4c1" opacity="0.4" />
+  <circle cx="160" cy="460" r="50" fill="#3baea0" opacity="0.25" />
+  <circle cx="490" cy="420" r="36" fill="#118a7e" opacity="0.3" />
+
+  <!-- Handwritten Style Medical Flourish -->
+  <g transform="translate(380, 120)">
+    <path d="M10,20 Q40,-5 80,15 T150,10" fill="none" stroke="#118a7e" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 4" opacity="0.6"/>
+    <text x="15" y="45" font-family="'Segoe Script', 'Brush Script MT', 'Dancing Script', cursive, sans-serif" font-size="28" font-weight="bold" fill="#118a7e" letter-spacing="1">
+      Healthy Life
+    </text>
+    <text x="35" y="75" font-family="'Segoe Script', 'Brush Script MT', 'Dancing Script', cursive, sans-serif" font-size="26" font-weight="bold" fill="#3baea0" letter-spacing="1">
+      Happier You
+    </text>
+    <!-- Heart Symbol -->
+    <path d="M135,62 C135,55 125,50 120,57 C115,50 105,55 105,62 C105,72 120,82 120,82 C120,82 135,72 135,62 Z" fill="#3baea0" opacity="0.85" />
+  </g>
+
+  <!-- Doctor Body Group with Shadow -->
+  <g filter="url(#softShadow)">
+    <!-- Back Hair -->
+    <path d="M220,180 C200,280 200,340 215,390 C230,370 240,300 240,240 Z" fill="#2C1B18" />
+    <path d="M380,180 C400,280 400,340 385,390 C370,370 360,300 360,240 Z" fill="#2C1B18" />
+
+    <!-- Shoulders & Upper Body (Lab Coat) -->
+    <path d="M190,380 C210,300 245,290 300,290 C355,290 390,300 410,380 L445,580 L155,580 Z" fill="url(#coatGrad)" />
+
+    <!-- Scrub Shirt V-Neck (Teal) -->
+    <polygon points="275,290 325,290 300,365" fill="url(#scrubsGrad)" />
+
+    <!-- Neck & Head -->
+    <path d="M280,240 L280,295 L320,295 L320,240 Z" fill="#FBD3B6" />
+    <!-- Chin Shadow -->
+    <ellipse cx="300" cy="275" rx="18" ry="8" fill="#E8B595" opacity="0.5" />
+
+    <!-- Face Oval -->
+    <ellipse cx="300" cy="205" rx="55" ry="68" fill="#FDE2CD" />
+
+    <!-- Hair Front/Sides -->
+    <path d="M245,190 C240,140 260,115 300,115 C345,115 360,140 355,190 C350,160 340,135 300,135 C260,135 250,160 245,190 Z" fill="#3D2723" />
+    <path d="M245,175 C242,220 248,270 255,290 C250,260 246,220 248,180 Z" fill="#3D2723" />
+    <path d="M355,175 C358,220 352,270 345,290 C350,260 354,220 352,180 Z" fill="#3D2723" />
+
+    <!-- Eyes (Friendly, Smiling) -->
+    <ellipse cx="280" cy="195" rx="6" ry="7" fill="#2C1B18" />
+    <circle cx="282" cy="193" r="2" fill="#FFFFFF" />
+    <ellipse cx="320" cy="195" rx="6" ry="7" fill="#2C1B18" />
+    <circle cx="322" cy="193" r="2" fill="#FFFFFF" />
+
+    <!-- Eyebrows -->
+    <path d="M272,183 Q280,179 289,183" fill="none" stroke="#3D2723" stroke-width="2.5" stroke-linecap="round" />
+    <path d="M311,183 Q320,179 328,183" fill="none" stroke="#3D2723" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Nose -->
+    <path d="M298,198 Q302,212 297,216 Q300,217 304,216" fill="none" stroke="#DCA283" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Warm Smiling Mouth -->
+    <path d="M285,232 Q300,248 315,232" fill="#E57373" stroke="#C2185B" stroke-width="1.5" />
+    <path d="M287,232 Q300,242 313,232 Z" fill="#FFFFFF" />
+
+    <!-- Stethoscope Around Neck -->
+    <!-- Left loop -->
+    <path d="M275,285 C265,330 255,370 250,410 C248,430 260,445 275,445 C285,445 290,435 290,420 L290,360" fill="none" stroke="#374151" stroke-width="5" stroke-linecap="round" />
+    <!-- Right loop to Chestpiece -->
+    <path d="M325,285 C335,330 345,370 348,410 C350,425 342,440 330,448 L310,455" fill="none" stroke="#374151" stroke-width="5" stroke-linecap="round" />
+    <!-- Chestpiece / Bell -->
+    <circle cx="305" cy="458" r="14" fill="#94A3B8" stroke="#1E293B" stroke-width="3" />
+    <circle cx="305" cy="458" r="8" fill="#3baea0" />
+
+    <!-- Lab Coat Lapels -->
+    <polygon points="255,300 290,410 250,430 230,340" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+    <polygon points="345,300 310,410 350,430 370,340" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+
+    <!-- Medical Clipboard Held in Hands (Teal cover, white paper, pen) -->
+    <g transform="translate(260, 410) rotate(-6)">
+      <!-- Board -->
+      <rect x="0" y="0" width="145" height="190" rx="10" fill="#1f6f78" stroke="#118a7e" stroke-width="2" />
+      <!-- Clip -->
+      <rect x="42" y="-12" width="60" height="20" rx="4" fill="#94A3B8" stroke="#475569" stroke-width="2" />
+      <circle cx="72" cy="-2" r="4" fill="#1f6f78" />
+      <!-- Paper -->
+      <rect x="10" y="14" width="125" height="164" rx="4" fill="#FFFFFF" />
+      <!-- Checklist lines -->
+      <line x1="22" y1="36" x2="115" y2="36" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round" />
+      <line x1="22" y1="52" x2="95" y2="52" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round" />
+      <!-- Checkmark 1 -->
+      <path d="M22,72 L27,77 L38,66" fill="none" stroke="#3baea0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <line x1="46" y1="72" x2="115" y2="72" stroke="#64748B" stroke-width="2.5" stroke-linecap="round" />
+      <!-- Checkmark 2 -->
+      <path d="M22,94 L27,99 L38,88" fill="none" stroke="#3baea0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <line x1="46" y1="94" x2="105" y2="94" stroke="#64748B" stroke-width="2.5" stroke-linecap="round" />
+      <!-- Checkmark 3 -->
+      <path d="M22,116 L27,121 L38,110" fill="none" stroke="#3baea0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <line x1="46" y1="116" x2="112" y2="116" stroke="#64748B" stroke-width="2.5" stroke-linecap="round" />
+      <!-- MedCounsel Seal on Document -->
+      <circle cx="108" cy="148" r="14" fill="#93e4c1" opacity="0.5" />
+      <path d="M108,141 L108,155 M101,148 L115,148" stroke="#118a7e" stroke-width="2.5" stroke-linecap="round" />
+    </g>
+
+    <!-- Hands Holding Clipboard -->
+    <ellipse cx="265" cy="460" rx="14" ry="10" fill="#FBD3B6" />
+    <ellipse cx="385" cy="490" rx="14" ry="10" fill="#FBD3B6" />
+  </g>
+</svg>

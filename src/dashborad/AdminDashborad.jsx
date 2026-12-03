@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
 import axios from "axios";
 import {
   LayoutDashboard,
@@ -32,6 +33,12 @@ import {
   Trash2,
   AlertTriangle,
   Landmark,
+  ShieldAlert,
+  Lock,
+  BarChart3,
+  Headphones,
+  FileSpreadsheet,
+  CheckSquare,
 } from "lucide-react";
 import Sidebar from "../pages/Sidebar";
 import UniversityModal, { INITIAL_UNIVERSITY_FORM } from "../pages/UniversityModal";
@@ -42,35 +49,131 @@ import CourseModal, { INITIAL_COURSE_FORM } from "../pages/CourseModal";
 import SpecializationModal, { INITIAL_SPECIALIZATION_FORM } from "../pages/SpecializationModal";
 import StudentModal, { INITIAL_STUDENT_FORM } from "../pages/StudentModal";
 import EmailTemplatesTab from "../pages/EmailTemplatesTab";
+import SendEmailTab from "../pages/SendEmailTab";
+import EmailHistoryTab from "../pages/EmailHistoryTab";
 import RolesTab from "../pages/RolesTab";
 import ApplicationsTab from "../pages/ApplicationsTab";
+import CounsellingTab from "../pages/CounsellingTab";
+import CounsellingAssignmentsTab from "../pages/CounsellingAssignmentsTab";
+import CounsellingDashboardTab from "../pages/CounsellingDashboardTab";
+import CounsellorManagementTab from "../pages/CounsellorManagementTab";
+import AppointmentsSessionsTab from "../pages/AppointmentsSessionsTab";
+import CounsellingReportsTab from "../pages/CounsellingReportsTab";
+import CounsellingSessionsTab from "../pages/CounsellingSessionsTab";
+import FollowUpsTab from "../pages/FollowUpsTab";
 import ItemDetailsModal from "../pages/ItemDetailsModal";
+import ContactsTab from "../pages/ContactsTab";
+import CollegeCoursesTab from "../pages/CollegeCoursesTab";
+import PremiumPlansTab from "../pages/PremiumPlansTab";
+import { checkUserPermission, syncAdminProfile } from "../utils/permissionUtils";
+import doctorPhoto from "../assets/images/doctor_hero.jpg";
 
 const API = "http://localhost:5000";
 
-const AdminDashborad = () => {
-  const [activeTab, setActiveTab] = useState("overview");
+const TAB_PERMISSIONS = {
+  overview: "dashboard.view",
+  students: "students.view",
+  universities: "universities.view",
+  colleges: "colleges.view",
+  "college-courses": "courses.view",
+  "premium-plans": "premiumPlans.view",
+  courses: "courses.view",
+  degrees: "courses.view",
+  streams: "streams.view",
+  specializations: "specializations.view",
+  applications: "applications.view",
+  "counselling-dashboard": "counsellingRequests.view",
+  counselling: "counsellingRequests.view",
+  counsellors: "counsellingAssignments.view",
+  "counselling-assignments": "counsellingAssignments.view",
+  "counselling-sessions": "counsellingAssignments.view",
+  "counselling-appointments": "counsellingAssignments.view",
+  "counselling-followups": "counsellingAssignments.view",
+  "counselling-reports": "counsellingRequests.view",
+  "email-templates": "emailTemplates.view",
+  "send-email": "emailTemplates.send",
+  "email-history": "emailTemplates.view",
+  contacts: "contacts.view",
+  roles: "view_roles",
+  admins: "view_roles",
+};
+
+const AdminDashborad = ({ defaultTab }) => {
+  const { id: routeParamId } = useParams();
+  const [activeTab, setActiveTab] = useState(() => {
+    if (defaultTab) return defaultTab;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam) return tabParam;
+    } catch { }
+    return "overview";
+  });
   const [templatesCount, setTemplatesCount] = useState(0);
 
-  // Read logged-in admin and permissions from storage
-  const loggedInAdmin = JSON.parse(localStorage.getItem("admin") || "{}");
-  const isSuperAdmin = loggedInAdmin.role === "superAdmin";
+  // Read live admin state from storage with auto-sync from server
+  const [adminUser, setAdminUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem("admin");
+      if (!raw || raw === "undefined" || raw === "null") return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+  const admin = adminUser;
 
-  // Reusable frontend permission check (Requirements 13 & 14)
-  const hasPermission = (permissionId) => {
-    if (isSuperAdmin) return true;
-    if (!permissionId) return true;
-    const userPerms = Array.isArray(loggedInAdmin.permissions) ? loggedInAdmin.permissions : [];
-    const aliases = [permissionId];
-    if (permissionId.startsWith("create_")) aliases.push(permissionId.replace("create_", "add_"));
-    if (permissionId.startsWith("add_")) aliases.push(permissionId.replace("add_", "create_"));
-    if (permissionId.startsWith("view_")) aliases.push(permissionId.replace("view_", "manage_"));
-    return aliases.some((p) => userPerms.includes(p));
-  };
+  const isSuperAdmin =
+    adminUser.role === "superAdmin" ||
+    adminUser.isSuperAdmin === true ||
+    (adminUser.email && (adminUser.email.toLowerCase() === "superadmin@medcounsel.org" || adminUser.email.toLowerCase() === "vijaydinodia548@gmail.com"));
+
+  // Strict dynamic permission check
+  const hasPermission = (permissionId) => checkUserPermission(adminUser, permissionId);
+
+  // Live profile & permission synchronization
+  useEffect(() => {
+    syncAdminProfile().then((fresh) => {
+      if (fresh) setAdminUser(fresh);
+    });
+
+    const handlePermUpdate = (e) => {
+      if (e.detail) setAdminUser(e.detail);
+      else {
+        try {
+          const stored = JSON.parse(localStorage.getItem("admin") || "{}");
+          setAdminUser(stored);
+        } catch { }
+      }
+    };
+
+    const handleFocus = () => {
+      syncAdminProfile().then((fresh) => {
+        if (fresh) setAdminUser(fresh);
+      });
+    };
+
+    window.addEventListener("admin-permissions-updated", handlePermUpdate);
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.removeEventListener("admin-permissions-updated", handlePermUpdate);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, []);
 
   // Route & Tab protection: redirect to overview if permission missing (Requirement 23)
   useEffect(() => {
     const permMap = {
+      "counselling-dashboard": "counsellingRequests.view",
+      counselling: "counsellingRequests.view",
+      counsellors: "counsellingAssignments.view",
+      "counselling-assignments": "counsellingAssignments.view",
+      "counselling-sessions": "counsellingAssignments.view",
+      "counselling-appointments": "counsellingAssignments.view",
+      "counselling-followups": "counsellingAssignments.view",
+      "counselling-reports": "counsellingRequests.view",
       applications: "view_applications",
       students: "view_students",
       universities: "view_universities",
@@ -79,6 +182,9 @@ const AdminDashborad = () => {
       streams: "view_streams",
       specializations: "view_specializations",
       "email-templates": "view_email_templates",
+      "send-email": "view_email_templates",
+      "email-history": "view_email_templates",
+      contacts: "view_contacts",
       roles: "view_roles",
       admins: "view_roles",
     };
@@ -196,28 +302,33 @@ const AdminDashborad = () => {
           setTemplatesCount(res.data.stats.totalEmailTemplates);
         }
       }
-    } catch {
+    } catch (err) {
+      if (err.response?.status === 401) {
+        return; // Session expired, handled globally by axios interceptor
+      }
       try {
-        const [stRes, colRes, uniRes, crRes] = await Promise.all([
-          axios.get(`${API}/getAllStudent`, getAuthHeaders()),
-          axios.get(`${API}/getAllColleges`, getAuthHeaders()),
-          axios.get(`${API}/getAllUniversities`, getAuthHeaders()),
-          axios.get(`${API}/getAllCourses`, getAuthHeaders()),
-        ]);
-        const sList = stRes.data?.data || [];
-        const cList = colRes.data?.data || [];
-        const uList = uniRes.data?.data || [];
-        const crList = crRes.data?.data || [];
-        setStats({
+        const promises = [
+          hasPermission("view_students") ? axios.get(`${API}/getAllStudent`, getAuthHeaders()) : Promise.resolve({ data: { data: [] } }),
+          hasPermission("view_colleges") ? axios.get(`${API}/getAllColleges`, getAuthHeaders()) : Promise.resolve({ data: { data: [] } }),
+          hasPermission("view_universities") ? axios.get(`${API}/getAllUniversities`, getAuthHeaders()) : Promise.resolve({ data: { data: [] } }),
+          hasPermission("view_courses") ? axios.get(`${API}/getAllCourses`, getAuthHeaders()) : Promise.resolve({ data: { data: [] } }),
+        ];
+        const [stRes, colRes, uniRes, crRes] = await Promise.allSettled(promises);
+        const sList = stRes.status === "fulfilled" ? (stRes.value.data?.data || []) : [];
+        const cList = colRes.status === "fulfilled" ? (colRes.value.data?.data || []) : [];
+        const uList = uniRes.status === "fulfilled" ? (uniRes.value.data?.data || []) : [];
+        const crList = crRes.status === "fulfilled" ? (crRes.value.data?.data || []) : [];
+        setStats((prev) => ({
+          ...prev,
           totalStudents: sList.length,
           totalColleges: cList.length,
           totalUniversities: uList.length,
           totalCourses: crList.length,
           verifiedApplications: sList.filter((s) => s.isVerified).length,
           pendingApplications: sList.filter((s) => !s.isVerified).length,
-        });
-      } catch (e) {
-        console.error(e);
+        }));
+      } catch {
+        // Silently retain default stats
       }
     }
   };
@@ -228,7 +339,7 @@ const AdminDashborad = () => {
       const res = await axios.get(`${API}/getAllStudent`, getAuthHeaders());
       if (res.data.success) setStudents(res.data.data || []);
     } catch (err) {
-      console.error(err);
+      if (err.response?.status !== 401) console.error(err);
     } finally {
       setStudentLoading(false);
     }
@@ -240,7 +351,7 @@ const AdminDashborad = () => {
       const res = await axios.get(`${API}/getAllUniversities`, getAuthHeaders());
       if (res.data.success) setUniversities(res.data.data || []);
     } catch (err) {
-      console.error(err);
+      if (err.response?.status !== 401) console.error(err);
     } finally {
       setUniversityLoading(false);
     }
@@ -252,7 +363,7 @@ const AdminDashborad = () => {
       const res = await axios.get(`${API}/getAllColleges`, getAuthHeaders());
       if (res.data.success) setColleges(res.data.data || []);
     } catch (err) {
-      console.error(err);
+      if (err.response?.status !== 401) console.error(err);
     } finally {
       setCollegeLoading(false);
     }
@@ -276,7 +387,7 @@ const AdminDashborad = () => {
         if (type === "specializations") setAllSpecializations(data);
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.status !== 401) console.error(err);
     } finally {
       setCatalogLoading(false);
     }
@@ -284,39 +395,51 @@ const AdminDashborad = () => {
 
   const preloadCatalogReferences = async () => {
     try {
-      const [stRes, degRes, crRes, spRes] = await Promise.all([
-        axios.get(`${API}/getAllStreams`, getAuthHeaders()),
-        axios.get(`${API}/getAllDegrees`, getAuthHeaders()),
-        axios.get(`${API}/getAllCourses`, getAuthHeaders()),
-        axios.get(`${API}/getAllSpecializations`, getAuthHeaders()),
-      ]);
-      if (stRes.data?.success) setAllStreams(stRes.data.data || []);
-      if (degRes.data?.success) setAllDegrees(degRes.data.data || []);
-      if (crRes.data?.success) setAllCourses(crRes.data.data || []);
-      if (spRes.data?.success) setAllSpecializations(spRes.data.data || []);
-    } catch (err) {
-      console.warn("preload references error:", err);
+      const requests = [
+        (hasPermission("view_streams") || hasPermission("streams.view"))
+          ? axios.get(`${API}/getAllStreams`, getAuthHeaders()).catch(() => ({ data: { success: false, data: [] } }))
+          : Promise.resolve({ data: { success: false, data: [] } }),
+        (hasPermission("view_degrees") || hasPermission("degrees.view"))
+          ? axios.get(`${API}/getAllDegrees`, getAuthHeaders()).catch(() => ({ data: { success: false, data: [] } }))
+          : Promise.resolve({ data: { success: false, data: [] } }),
+        (hasPermission("view_courses") || hasPermission("courses.view"))
+          ? axios.get(`${API}/getAllCourses`, getAuthHeaders()).catch(() => ({ data: { success: false, data: [] } }))
+          : Promise.resolve({ data: { success: false, data: [] } }),
+        (hasPermission("view_specializations") || hasPermission("specializations.view"))
+          ? axios.get(`${API}/getAllSpecializations`, getAuthHeaders()).catch(() => ({ data: { success: false, data: [] } }))
+          : Promise.resolve({ data: { success: false, data: [] } }),
+      ];
+
+      const [stRes, degRes, crRes, spRes] = await Promise.all(requests);
+      if (stRes?.data?.success && stRes?.data?.data) setAllStreams(stRes.data.data);
+      if (degRes?.data?.success && degRes?.data?.data) setAllDegrees(degRes.data.data);
+      if (crRes?.data?.success && crRes?.data?.data) setAllCourses(crRes.data.data);
+      if (spRes?.data?.success && spRes?.data?.data) setAllSpecializations(spRes.data.data);
+    } catch {
+      // Ignore background preload errors gracefully
     }
   };
 
   useEffect(() => {
     fetchDashboardStats();
-    fetchStudents();
-    fetchColleges();
-    fetchUniversities();
-    preloadCatalogReferences();
+    if (hasPermission("view_students")) fetchStudents();
+    if (hasPermission("view_colleges")) fetchColleges();
+    if (hasPermission("view_universities")) fetchUniversities();
+    if (hasPermission("view_courses") || hasPermission("view_degrees") || hasPermission("view_streams") || hasPermission("view_specializations")) {
+      preloadCatalogReferences();
+    }
   }, []);
 
   useEffect(() => {
-    if (activeTab === "students") {
+    if (activeTab === "students" && hasPermission("view_students")) {
       fetchStudents();
     }
-    if (activeTab === "universities") {
+    if (activeTab === "universities" && hasPermission("view_universities")) {
       fetchUniversities();
     }
     if (activeTab === "colleges") {
-      fetchColleges();
-      fetchUniversities();
+      if (hasPermission("view_colleges")) fetchColleges();
+      if (hasPermission("view_universities")) fetchUniversities();
     }
     if (["streams", "degrees", "courses", "specializations"].includes(activeTab)) {
       fetchCatalog(activeTab);
@@ -1000,11 +1123,10 @@ const AdminDashborad = () => {
     <div className="flex min-h-[calc(100vh-64px)] bg-slate-50 text-slate-800 antialiased font-sans">
       {toast.show && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl shadow-2xl border text-sm font-semibold flex items-center gap-3 transition-all ${
-            toast.type === "success"
-              ? "bg-slate-900 border-emerald-500/50 text-emerald-300"
-              : "bg-slate-900 border-rose-500/50 text-rose-300"
-          }`}
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl shadow-2xl border text-sm font-semibold flex items-center gap-3 transition-all ${toast.type === "success"
+            ? "bg-slate-900 border-emerald-500/50 text-emerald-300"
+            : "bg-slate-900 border-rose-500/50 text-rose-300"
+            }`}
         >
           {toast.type === "success" ? <CheckCircle2 className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-rose-400" />}
           <span>{toast.message}</span>
@@ -1087,23 +1209,25 @@ const AdminDashborad = () => {
             </span>
             <span className="text-slate-400">/</span>
             <span className="text-slate-900 font-bold capitalize">
-              {activeTab === "email-templates"
-                ? "Email Templates"
-                : activeTab === "students"
-                ? "Student Directory"
-                : activeTab === "universities"
-                ? "University Directory"
-                : activeTab === "colleges"
-                ? "College Directory"
-                : activeTab === "courses"
-                ? "Courses Directory"
-                : activeTab === "specializations"
-                ? "Specializations Directory"
-                : activeTab === "degrees"
-                ? "Degrees Directory"
-                : activeTab === "streams"
-                ? "Streams Directory"
-                : activeTab}
+              {activeTab === "counselling"
+                ? "Counselling Requests"
+                : activeTab === "email-templates"
+                  ? "Email Templates"
+                  : activeTab === "students"
+                    ? "Student Directory"
+                    : activeTab === "universities"
+                      ? "University Directory"
+                      : activeTab === "colleges"
+                        ? "College Directory"
+                        : activeTab === "courses"
+                          ? "Courses Directory"
+                          : activeTab === "specializations"
+                            ? "Specializations Directory"
+                            : activeTab === "degrees"
+                              ? "Degrees Directory"
+                              : activeTab === "streams"
+                                ? "Streams Directory"
+                                : activeTab}
             </span>
           </div>
 
@@ -1126,78 +1250,160 @@ const AdminDashborad = () => {
         </div>
 
         <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
-          {activeTab === "overview" && (
+          {/* Access Denied Card for Protected Tabs */}
+          {activeTab !== "overview" && TAB_PERMISSIONS[activeTab] && !hasPermission(TAB_PERMISSIONS[activeTab]) && (
+            <div className="bg-white rounded-3xl border border-rose-200 p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-sm my-8 animate-in fade-in duration-200">
+              <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4 border border-rose-200">
+                <ShieldAlert className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 mb-2">Access Denied: Permission Required</h2>
+              <p className="text-slate-600 text-sm mb-6 leading-relaxed">
+                You do not possess the required permission (<code className="px-2 py-0.5 bg-slate-100 rounded text-rose-600 font-mono text-xs">{TAB_PERMISSIONS[activeTab]}</code>) to access this module. Please contact your Super Administrator to request access.
+              </p>
+              <button
+                onClick={() => setActiveTab("overview")}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition shadow-md shadow-indigo-600/20 cursor-pointer"
+              >
+                Return to Overview
+              </button>
+            </div>
+          )}
+
+          {/* Fallback for Admin with Zero Permissions on Overview */}
+          {activeTab === "overview" && !hasPermission("dashboard.view") && (
+            <div className="bg-white rounded-3xl border border-amber-200 p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-sm my-8 animate-in fade-in duration-200">
+              <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 border border-amber-200">
+                <Lock className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 mb-2">No Active Module Permissions Assigned</h2>
+              <p className="text-slate-600 text-sm mb-6 leading-relaxed">
+                Welcome to MedCounsel Admissions Directorate. Your account is active, but your Super Administrator has not yet assigned any operational permissions to your profile. As soon as permissions are granted, your authorized modules will appear in the sidebar automatically.
+              </p>
+              <button
+                onClick={() => {
+                  syncAdminProfile().then((fresh) => {
+                    if (fresh) setAdminUser(fresh);
+                  });
+                  showToast("Checked for updated permissions", "info");
+                }}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold transition cursor-pointer"
+              >
+                Check for Updated Permissions
+              </button>
+            </div>
+          )}
+
+          {activeTab === "overview" && hasPermission("dashboard.view") && (
             <div className="space-y-6">
-              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl">
-                <h1 className="text-2xl sm:text-3xl font-extrabold mb-2">Admissions Operations Console</h1>
-                <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
-                  National NEET-UG document verification, institution rosters, and student admissions processing.
-                </p>
-                <div className="flex gap-3 mt-5">
-                  <button
-                    onClick={() => {
-                      setEditingStudent(null);
-                      setStudentForm({
-                        name: "",
-                        email: "",
-                        password: "Password@123",
-                        gender: "male",
-                        age: "19",
-                        phone: "",
-                        category: "GEN",
-                        neetRollNumber: "",
-                        neetScore: "",
-                        neetAllIndiaRank: "",
-                      });
-                      setShowAddStudentModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold transition shadow-xs cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Enroll Student</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditingCollege(null);
-                      setCollegeForm(INITIAL_COLLEGE_FORM);
-                      setShowAddCollegeModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-sm font-bold transition cursor-pointer"
-                  >
-                    <Building2 className="w-4 h-4" />
-                    <span>Add College</span>
-                  </button>
+              {/* HealthPlus Medical Hero Operations Banner */}
+              <div className="rounded-[36px] bg-gradient-to-r from-[#dcf5eb] via-[#edf9f5] to-[#c5f0df] border border-[#93e4c1]/60 p-6 sm:p-8 lg:p-10 shadow-sm relative overflow-hidden text-[#1f6f78]">
+                <div className="absolute right-6 top-1/2 -translate-y-1/2 w-56 h-56 bg-[#3baea0]/10 rounded-full blur-2xl pointer-events-none" />
+                <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                  <div className="max-w-xl space-y-2.5">
+                    <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/90 text-[#118a7e] text-xs font-bold border border-[#93e4c1]/60 shadow-2xs">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#3baea0]" />
+                      <span>Admissions Directorate Operations Hub</span>
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-black text-[#1f6f78] tracking-tight">
+                      Admissions Operations Console
+                    </h1>
+                    <p className="text-xs sm:text-sm text-[#118a7e] max-w-2xl leading-relaxed font-medium">
+                      National NEET-UG document verification, institution rosters, and student admissions processing.
+                    </p>
+                    <div className="flex flex-wrap gap-3 pt-2">
+                      {hasPermission("students.create") && (
+                        <button
+                          onClick={() => {
+                            setEditingStudent(null);
+                            setStudentForm({
+                              name: "",
+                              email: "",
+                              password: "Password@123",
+                              gender: "male",
+                              age: "19",
+                              phone: "",
+                              category: "GEN",
+                              neetRollNumber: "",
+                              neetScore: "",
+                              neetAllIndiaRank: "",
+                            });
+                            setShowAddStudentModal(true);
+                          }}
+                          className="flex items-center gap-2 px-6 py-3 bg-[#3baea0] hover:bg-[#118a7e] text-white rounded-full text-xs font-bold transition shadow-md shadow-[#3baea0]/25 cursor-pointer active:scale-95"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Enroll Student</span>
+                        </button>
+                      )}
+                      {hasPermission("colleges.create") && (
+                        <button
+                          onClick={() => {
+                            setEditingCollege(null);
+                            setCollegeForm(INITIAL_COLLEGE_FORM);
+                            setShowAddCollegeModal(true);
+                          }}
+                          className="flex items-center gap-2 px-6 py-3 bg-white hover:bg-[#dcf5eb] text-[#1f6f78] border border-[#93e4c1]/60 rounded-full text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+                        >
+                          <Building2 className="w-4 h-4 text-[#3baea0]" />
+                          <span>Add College</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Modern Medical Directorate Showcase Card */}
+                  <div className="hidden lg:flex items-center gap-4 shrink-0 bg-white/90 backdrop-blur-md border border-white rounded-3xl p-3 shadow-lg">
+                    <div className="w-24 h-32 rounded-2xl overflow-hidden border border-[#93e4c1] shadow-xs">
+                      <img
+                        src={doctorPhoto}
+                        alt="Admissions Officer"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
+                    <div className="space-y-1 pr-3">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#dcf5eb] text-[#118a7e]">
+                        OPERATIONS ACTIVE
+                      </span>
+                      <p className="text-xs font-black text-[#1f6f78]">Admissions Command</p>
+                      <p className="text-[11px] text-slate-500">AY 2026–27 Cycle</p>
+                      <div className="flex items-center gap-2 text-[10px] text-[#3baea0] font-bold pt-1">
+                        <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
+                        <span>Realtime Verification</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
+              {/* 4 Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 <div
                   onClick={() => setActiveTab("students")}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs card-hover cursor-pointer group transition"
+                  className="bg-white rounded-3xl p-6 border border-[#93e4c1]/40 shadow-xs card-hover cursor-pointer group transition"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Students</span>
-                    <Users className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 transition" />
+                    <span className="text-xs font-bold text-[#118a7e] uppercase tracking-wider">Students</span>
+                    <Users className="w-4 h-4 text-[#3baea0] group-hover:scale-110 transition" />
                   </div>
-                  <div className="text-3xl font-black text-slate-900 font-mono-numbers">{stats.totalStudents || 0}</div>
-                  <div className="text-xs text-emerald-600 font-semibold mt-1 flex items-center justify-between">
+                  <div className="text-3xl font-black text-[#1f6f78] font-mono-numbers">{stats.totalStudents || 0}</div>
+                  <div className="text-xs text-[#118a7e] font-semibold mt-1 flex items-center justify-between">
                     <span>Active Candidates</span>
-                    <span className="text-indigo-600 font-bold group-hover:underline">Manage &rarr;</span>
+                    <span className="text-[#3baea0] font-bold group-hover:underline">Manage &rarr;</span>
                   </div>
                 </div>
 
                 <div
                   onClick={() => setActiveTab("colleges")}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs card-hover cursor-pointer group transition"
+                  className="bg-white rounded-3xl p-6 border border-[#93e4c1]/40 shadow-xs card-hover cursor-pointer group transition"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Colleges</span>
-                    <Building2 className="w-4 h-4 text-slate-400 group-hover:text-sky-600 transition" />
+                    <span className="text-xs font-bold text-[#118a7e] uppercase tracking-wider">Colleges</span>
+                    <Building2 className="w-4 h-4 text-[#3baea0] group-hover:scale-110 transition" />
                   </div>
-                  <div className="text-3xl font-black text-slate-900 font-mono-numbers">{stats.totalColleges || 0}</div>
-                  <div className="text-xs text-sky-600 font-semibold mt-1 flex items-center justify-between">
+                  <div className="text-3xl font-black text-[#1f6f78] font-mono-numbers">{stats.totalColleges || 0}</div>
+                  <div className="text-xs text-[#118a7e] font-semibold mt-1 flex items-center justify-between">
                     <span>MBBS Institutions</span>
-                    <span className="text-sky-600 font-bold group-hover:underline">Manage &rarr;</span>
+                    <span className="text-[#3baea0] font-bold group-hover:underline">Manage &rarr;</span>
                   </div>
                 </div>
 
@@ -1206,16 +1412,16 @@ const AdminDashborad = () => {
                     setActiveTab("students");
                     setStudentStatusFilter("verified");
                   }}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs card-hover cursor-pointer group transition"
+                  className="bg-white rounded-3xl p-6 border border-[#93e4c1]/40 shadow-xs card-hover cursor-pointer group transition"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Verified Documents</span>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    <span className="text-xs font-bold text-[#118a7e] uppercase tracking-wider">Verified Documents</span>
+                    <CheckCircle2 className="w-4 h-4 text-[#3baea0]" />
                   </div>
-                  <div className="text-3xl font-black text-slate-900 font-mono-numbers">{stats.verifiedApplications || 0}</div>
-                  <div className="text-xs text-emerald-600 font-semibold mt-1 flex items-center justify-between">
+                  <div className="text-3xl font-black text-[#1f6f78] font-mono-numbers">{stats.verifiedApplications || 0}</div>
+                  <div className="text-xs text-[#118a7e] font-semibold mt-1 flex items-center justify-between">
                     <span>Credentials Checked</span>
-                    <span className="text-emerald-700 font-bold group-hover:underline">View Verified &rarr;</span>
+                    <span className="text-[#3baea0] font-bold group-hover:underline">View Verified &rarr;</span>
                   </div>
                 </div>
 
@@ -1224,17 +1430,33 @@ const AdminDashborad = () => {
                     setActiveTab("students");
                     setStudentStatusFilter("pending");
                   }}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs card-hover cursor-pointer group transition"
+                  className="bg-white rounded-3xl p-6 border border-[#93e4c1]/40 shadow-xs card-hover cursor-pointer group transition"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Review</span>
+                    <span className="text-xs font-bold text-[#118a7e] uppercase tracking-wider">Pending Review</span>
                     <Clock className="w-4 h-4 text-amber-500" />
                   </div>
-                  <div className="text-3xl font-black text-slate-900 font-mono-numbers">{stats.pendingApplications || 0}</div>
+                  <div className="text-3xl font-black text-[#1f6f78] font-mono-numbers">{stats.pendingApplications || 0}</div>
                   <div className="text-xs text-amber-600 font-semibold mt-1 flex items-center justify-between">
                     <span>Awaiting Verification</span>
                     <span className="text-amber-700 font-bold group-hover:underline">Verify Now &rarr;</span>
                   </div>
+                </div>
+              </div>
+
+              {/* Reference Image 3 Floating Trust Stat Badges */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white rounded-2xl p-4 border border-[#93e4c1]/40 shadow-xs text-center space-y-0.5">
+                  <p className="text-xl font-black text-[#1f6f78]">700+</p>
+                  <p className="text-xs font-bold text-[#118a7e]">Medical Institutions</p>
+                </div>
+                <div className="bg-white rounded-2xl p-4 border border-[#93e4c1]/40 shadow-xs text-center space-y-0.5">
+                  <p className="text-xl font-black text-[#1f6f78]">150,000+</p>
+                  <p className="text-xs font-bold text-[#118a7e]">Active Aspirants</p>
+                </div>
+                <div className="bg-white rounded-2xl p-4 border border-[#93e4c1]/40 shadow-xs text-center space-y-0.5">
+                  <p className="text-xl font-black text-[#1f6f78]">100%</p>
+                  <p className="text-xs font-bold text-[#118a7e]">NMC Authorized</p>
                 </div>
               </div>
 
@@ -1503,43 +1725,43 @@ const AdminDashborad = () => {
                   <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
                     <button
                       onClick={() => setStudentViewMode("table")}
-                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        studentViewMode === "table" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${studentViewMode === "table" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <Table className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setStudentViewMode("card")}
-                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        studentViewMode === "card" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${studentViewMode === "card" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <Grid className="w-4 h-4" />
                     </button>
                   </div>
-                  <button
-                    onClick={() => {
-                      setEditingStudent(null);
-                      setStudentForm({
-                        name: "",
-                        email: "",
-                        password: "Password@123",
-                        gender: "male",
-                        age: "19",
-                        phone: "",
-                        category: "GEN",
-                        neetRollNumber: "",
-                        neetScore: "",
-                        neetAllIndiaRank: "",
-                      });
-                      setShowAddStudentModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Enroll Student</span>
-                  </button>
+                  {hasPermission("students.create") && (
+                    <button
+                      onClick={() => {
+                        setEditingStudent(null);
+                        setStudentForm({
+                          name: "",
+                          email: "",
+                          password: "Password@123",
+                          gender: "male",
+                          age: "19",
+                          phone: "",
+                          category: "GEN",
+                          neetRollNumber: "",
+                          neetScore: "",
+                          neetAllIndiaRank: "",
+                        });
+                        setShowAddStudentModal(true);
+                      }}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Enroll Student</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1584,27 +1806,33 @@ const AdminDashborad = () => {
                               )}
                             </td>
                             <td className="py-3.5 px-4 text-right space-x-1.5">
-                              <button
-                                onClick={() => setViewingItem({ item: student, type: "students" })}
-                                className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition"
-                                title="Inspect"
-                              >
-                                <Eye className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleOpenEditStudent(student)}
-                                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
-                                title="Edit"
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteStudent(student)}
-                                className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              {hasPermission("students.viewDetails") && (
+                                <button
+                                  onClick={() => setViewingItem({ item: student, type: "students" })}
+                                  className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
+                                  title="Inspect"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
+                              )}
+                              {hasPermission("students.edit") && (
+                                <button
+                                  onClick={() => handleOpenEditStudent(student)}
+                                  className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                                  title="Edit"
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </button>
+                              )}
+                              {hasPermission("students.delete") && (
+                                <button
+                                  onClick={() => handleDeleteStudent(student)}
+                                  className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -1636,27 +1864,33 @@ const AdminDashborad = () => {
                         </div>
                       </div>
                       <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => setViewingItem({ item: student, type: "students" })}
-                          className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          <Eye className="w-4 h-4" />
-                          <span>Inspect</span>
-                        </button>
-                        <button
-                          onClick={() => handleOpenEditStudent(student)}
-                          className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
-                          title="Edit"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteStudent(student)}
-                          className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {hasPermission("students.viewDetails") && (
+                          <button
+                            onClick={() => setViewingItem({ item: student, type: "students" })}
+                            className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span>Inspect</span>
+                          </button>
+                        )}
+                        {hasPermission("students.edit") && (
+                          <button
+                            onClick={() => handleOpenEditStudent(student)}
+                            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer"
+                            title="Edit"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {hasPermission("students.delete") && (
+                          <button
+                            onClick={() => handleDeleteStudent(student)}
+                            className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition cursor-pointer"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1698,35 +1932,35 @@ const AdminDashborad = () => {
                   <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
                     <button
                       onClick={() => setUniversityViewMode("card")}
-                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        universityViewMode === "card" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${universityViewMode === "card" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                        }`}
                       title="Card Grid View"
                     >
                       <Grid className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setUniversityViewMode("table")}
-                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        universityViewMode === "table" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${universityViewMode === "table" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                        }`}
                       title="Table View"
                     >
                       <Table className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <button
-                    onClick={() => {
-                      setEditingUniversity(null);
-                      setUniversityForm(INITIAL_UNIVERSITY_FORM);
-                      setShowAddUniversityModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add University</span>
-                  </button>
+                  {hasPermission("universities.create") && (
+                    <button
+                      onClick={() => {
+                        setEditingUniversity(null);
+                        setUniversityForm(INITIAL_UNIVERSITY_FORM);
+                        setShowAddUniversityModal(true);
+                      }}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add University</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1771,15 +2005,14 @@ const AdminDashborad = () => {
                       <div>
                         <div className="flex items-start justify-between gap-3 mb-2">
                           <span
-                            className={`px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider ${
-                              uni.type === "central"
-                                ? "bg-purple-50 text-purple-700 border border-purple-200"
-                                : uni.type === "state"
+                            className={`px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider ${uni.type === "central"
+                              ? "bg-purple-50 text-purple-700 border border-purple-200"
+                              : uni.type === "state"
                                 ? "bg-blue-50 text-blue-700 border border-blue-200"
                                 : uni.type === "deemed"
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                : "bg-slate-100 text-slate-700 border border-slate-200"
-                            }`}
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-slate-100 text-slate-700 border border-slate-200"
+                              }`}
                           >
                             {uni.type || "state"} University
                           </span>
@@ -1848,38 +2081,45 @@ const AdminDashborad = () => {
                           Est. {uni.establishedYear || "—"}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleToggleUniversityStatus(uni)}
-                            className={`p-2 rounded-lg transition cursor-pointer ${
-                              uni.status === "active"
+                          {hasPermission("universities.edit") && (
+                            <button
+                              onClick={() => handleToggleUniversityStatus(uni)}
+                              className={`p-2 rounded-lg transition cursor-pointer ${uni.status === "active"
                                 ? "bg-amber-50 hover:bg-amber-100 text-amber-700"
                                 : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
-                            }`}
-                            title={uni.status === "active" ? "Deactivate University" : "Activate University"}
-                          >
-                            {uni.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                          </button>
-                          <button
-                            onClick={() => setViewingItem({ item: uni, type: "universities" })}
-                            className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
-                            title="Inspect University"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenEditUniversity(uni)}
-                            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
-                            title="Edit University"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteUniversity(uni)}
-                            className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
-                            title="Delete University"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                                }`}
+                              title={uni.status === "active" ? "Deactivate University" : "Activate University"}
+                            >
+                              {uni.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                            </button>
+                          )}
+                          {hasPermission("universities.viewDetails") && (
+                            <button
+                              onClick={() => setViewingItem({ item: uni, type: "universities" })}
+                              className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
+                              title="Inspect University"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          )}
+                          {hasPermission("universities.edit") && (
+                            <button
+                              onClick={() => handleOpenEditUniversity(uni)}
+                              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                              title="Edit University"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {hasPermission("universities.delete") && (
+                            <button
+                              onClick={() => handleDeleteUniversity(uni)}
+                              className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                              title="Delete University"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1925,41 +2165,54 @@ const AdminDashborad = () => {
                           </td>
                           <td className="py-3.5 px-4">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
-                                uni.status === "active"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-slate-100 text-slate-500"
-                              }`}
+                              className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${uni.status === "active"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-slate-100 text-slate-500"
+                                }`}
                             >
                               {uni.status || "active"}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-right space-x-1.5">
-                            <button
-                              onClick={() => handleToggleUniversityStatus(uni)}
-                              className={`p-2 rounded-lg transition cursor-pointer ${
-                                uni.status === "active"
+                            {hasPermission("universities.edit") && (
+                              <button
+                                onClick={() => handleToggleUniversityStatus(uni)}
+                                className={`p-2 rounded-lg transition cursor-pointer ${uni.status === "active"
                                   ? "bg-amber-50 hover:bg-amber-100 text-amber-700"
                                   : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
-                              }`}
-                              title={uni.status === "active" ? "Deactivate" : "Activate"}
-                            >
-                              {uni.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                            </button>
-                            <button
-                              onClick={() => handleOpenEditUniversity(uni)}
-                              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
-                              title="Edit"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteUniversity(uni)}
-                              className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                                  }`}
+                                title={uni.status === "active" ? "Deactivate" : "Activate"}
+                              >
+                                {uni.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                              </button>
+                            )}
+                            {hasPermission("universities.viewDetails") && (
+                              <button
+                                onClick={() => setViewingItem({ item: uni, type: "universities" })}
+                                className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
+                                title="Inspect"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                            )}
+                            {hasPermission("universities.edit") && (
+                              <button
+                                onClick={() => handleOpenEditUniversity(uni)}
+                                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                                title="Edit"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                            )}
+                            {hasPermission("universities.delete") && (
+                              <button
+                                onClick={() => handleDeleteUniversity(uni)}
+                                className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1990,8 +2243,8 @@ const AdminDashborad = () => {
                   onChange={(e) => setCollegeUniversityFilter(e.target.value)}
                   className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500"
                 >
-                  <option value="all">All Universities ({allUniversities.length})</option>
-                  {allUniversities.map((u) => (
+                  <option value="all">All Universities ({(universities || []).length})</option>
+                  {(universities || []).map((u) => (
                     <option key={u._id} value={u._id}>
                       {u.name} {u.shortName ? `(${u.shortName})` : ""}
                     </option>
@@ -2002,33 +2255,33 @@ const AdminDashborad = () => {
                   <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
                     <button
                       onClick={() => setCollegeViewMode("card")}
-                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        collegeViewMode === "card" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${collegeViewMode === "card" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <Grid className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setCollegeViewMode("table")}
-                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        collegeViewMode === "table" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`p-2 rounded-lg text-sm font-bold transition cursor-pointer ${collegeViewMode === "table" ? "bg-white text-indigo-600 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <Table className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <button
-                    onClick={() => {
-                      setEditingCollege(null);
-                      setCollegeForm(INITIAL_COLLEGE_FORM);
-                      setShowAddCollegeModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add College</span>
-                  </button>
+                  {hasPermission("colleges.create") && (
+                    <button
+                      onClick={() => {
+                        setEditingCollege(null);
+                        setCollegeForm(INITIAL_COLLEGE_FORM);
+                        setShowAddCollegeModal(true);
+                      }}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add College</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -2046,11 +2299,10 @@ const AdminDashborad = () => {
                             {college.collegeType}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
-                              college.status === "active"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-slate-100 text-slate-500"
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${college.status === "active"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                              }`}
                           >
                             {college.status || "active"}
                           </span>
@@ -2068,38 +2320,45 @@ const AdminDashborad = () => {
                           Est. {college.establishedYear || "—"}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleToggleCollegeStatus(college)}
-                            className={`p-2 rounded-lg transition cursor-pointer ${
-                              college.status === "active"
+                          {hasPermission("colleges.edit") && (
+                            <button
+                              onClick={() => handleToggleCollegeStatus(college)}
+                              className={`p-2 rounded-lg transition cursor-pointer ${college.status === "active"
                                 ? "bg-amber-50 hover:bg-amber-100 text-amber-700"
                                 : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
-                            }`}
-                            title={college.status === "active" ? "Deactivate" : "Activate"}
-                          >
-                            {college.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                          </button>
-                          <button
-                            onClick={() => setViewingItem({ item: college, type: "colleges" })}
-                            className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
-                            title="Inspect College"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenEditCollege(college)}
-                            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
-                            title="Edit College"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCollege(college)}
-                            className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
-                            title="Delete College"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                                }`}
+                              title={college.status === "active" ? "Deactivate" : "Activate"}
+                            >
+                              {college.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                            </button>
+                          )}
+                          {hasPermission("colleges.viewDetails") && (
+                            <button
+                              onClick={() => setViewingItem({ item: college, type: "colleges" })}
+                              className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
+                              title="Inspect College"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          )}
+                          {hasPermission("colleges.edit") && (
+                            <button
+                              onClick={() => handleOpenEditCollege(college)}
+                              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                              title="Edit College"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {hasPermission("colleges.delete") && (
+                            <button
+                              onClick={() => handleDeleteCollege(college)}
+                              className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                              title="Delete College"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2132,48 +2391,54 @@ const AdminDashborad = () => {
                           <td className="py-3.5 px-4 text-slate-600">{college.location?.city || college.city}, {college.location?.state || college.state}</td>
                           <td className="py-3.5 px-4">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
-                                college.status === "active"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-slate-100 text-slate-500"
-                              }`}
+                              className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${college.status === "active"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-slate-100 text-slate-500"
+                                }`}
                             >
                               {college.status || "active"}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-right space-x-1.5">
-                            <button
-                              onClick={() => handleToggleCollegeStatus(college)}
-                              className={`p-2 rounded-lg transition cursor-pointer ${
-                                college.status === "active"
+                            {hasPermission("colleges.edit") && (
+                              <button
+                                onClick={() => handleToggleCollegeStatus(college)}
+                                className={`p-2 rounded-lg transition cursor-pointer ${college.status === "active"
                                   ? "bg-amber-50 hover:bg-amber-100 text-amber-700"
                                   : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
-                              }`}
-                              title={college.status === "active" ? "Deactivate" : "Activate"}
-                            >
-                              {college.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                            </button>
-                            <button
-                              onClick={() => setViewingItem({ item: college, type: "colleges" })}
-                              className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition"
-                              title="Inspect"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleOpenEditCollege(college)}
-                              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
-                              title="Edit"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteCollege(college)}
-                              className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                                  }`}
+                                title={college.status === "active" ? "Deactivate" : "Activate"}
+                              >
+                                {college.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                              </button>
+                            )}
+                            {hasPermission("colleges.viewDetails") && (
+                              <button
+                                onClick={() => setViewingItem({ item: college, type: "colleges" })}
+                                className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
+                                title="Inspect"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                            )}
+                            {hasPermission("colleges.edit") && (
+                              <button
+                                onClick={() => handleOpenEditCollege(college)}
+                                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                                title="Edit"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                            )}
+                            {hasPermission("colleges.delete") && (
+                              <button
+                                onClick={() => handleDeleteCollege(college)}
+                                className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -2205,11 +2470,10 @@ const AdminDashborad = () => {
                           setCoursesSubTab("courses");
                           fetchCatalog("courses");
                         }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                          coursesSubTab === "courses"
-                            ? "bg-white text-indigo-600 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${coursesSubTab === "courses"
+                          ? "bg-white text-indigo-600 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                          }`}
                       >
                         Courses ({allCourses.length})
                       </button>
@@ -2218,11 +2482,10 @@ const AdminDashborad = () => {
                           setCoursesSubTab("degrees");
                           fetchCatalog("degrees");
                         }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                          coursesSubTab === "degrees"
-                            ? "bg-white text-indigo-600 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${coursesSubTab === "degrees"
+                          ? "bg-white text-indigo-600 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                          }`}
                       >
                         Degrees ({allDegrees.length})
                       </button>
@@ -2230,23 +2493,25 @@ const AdminDashborad = () => {
                   )}
                 </div>
 
-                <button
-                  onClick={() => {
-                    if (activeTab === "courses" && coursesSubTab === "degrees") {
-                      setEditingDegree(null);
-                      setDegreeForm(INITIAL_DEGREE_FORM);
-                      setShowDegreeModal(true);
-                    } else {
-                      handleOpenAddCatalogItem();
-                    }
-                  }}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span className="capitalize">
-                    Add {activeTab === "courses" && coursesSubTab === "degrees" ? "Degree" : activeTab.slice(0, -1)}
-                  </span>
-                </button>
+                {hasPermission(`${activeTab === "degrees" ? "courses" : activeTab}.create`) && (
+                  <button
+                    onClick={() => {
+                      if (activeTab === "courses" && coursesSubTab === "degrees") {
+                        setEditingDegree(null);
+                        setDegreeForm(INITIAL_DEGREE_FORM);
+                        setShowDegreeModal(true);
+                      } else {
+                        handleOpenAddCatalogItem();
+                      }
+                    }}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-xs transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span className="capitalize">
+                      Add {activeTab === "courses" && coursesSubTab === "degrees" ? "Degree" : activeTab.slice(0, -1)}
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Filters Bar */}
@@ -2327,11 +2592,10 @@ const AdminDashborad = () => {
                             {item.code || item.shortName || "CATALOG"}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                              item.status === "inactive"
-                                ? "bg-slate-100 text-slate-500"
-                                : "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${item.status === "inactive"
+                              ? "bg-slate-100 text-slate-500"
+                              : "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                              }`}
                           >
                             {item.status || "active"}
                           </span>
@@ -2398,54 +2662,61 @@ const AdminDashborad = () => {
                           {item.displayOrder !== undefined ? `Order: #${item.displayOrder}` : "Catalog"}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleToggleCatalogItemStatus(item, activeTab === "courses" && coursesSubTab === "degrees" ? "degrees" : activeTab)}
-                            className={`p-2 rounded-lg transition cursor-pointer ${
-                              item.status === "active"
+                          {hasPermission(`${activeTab === "degrees" ? "courses" : activeTab}.edit`) && (
+                            <button
+                              onClick={() => handleToggleCatalogItemStatus(item, activeTab === "courses" && coursesSubTab === "degrees" ? "degrees" : activeTab)}
+                              className={`p-2 rounded-lg transition cursor-pointer ${item.status === "active"
                                 ? "bg-amber-50 hover:bg-amber-100 text-amber-700"
                                 : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
-                            }`}
-                            title={item.status === "active" ? "Deactivate" : "Activate"}
-                          >
-                            {item.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                          </button>
-                          <button
-                            onClick={() => setViewingItem({ item, type: activeTab === "courses" && coursesSubTab === "degrees" ? "degrees" : activeTab })}
-                            className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
-                            title={`Inspect ${activeTab.slice(0, -1)}`}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (activeTab === "courses" && coursesSubTab === "degrees") {
-                                setEditingDegree(item);
-                                setDegreeForm({
-                                  name: item.name || "",
-                                  shortName: item.shortName || "",
-                                  code: item.code || "",
-                                  level: item.level || "undergraduate",
-                                  typicalDuration: item.typicalDuration || "5.5 years",
-                                  description: item.description || "",
-                                  status: item.status || "active",
-                                });
-                                setShowDegreeModal(true);
-                              } else {
-                                handleOpenEditCatalogItem(item);
-                              }
-                            }}
-                            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
-                            title="Edit"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCatalogItem(item)}
-                            className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                                }`}
+                              title={item.status === "active" ? "Deactivate" : "Activate"}
+                            >
+                              {item.status === "active" ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                            </button>
+                          )}
+                          {hasPermission(`${activeTab === "degrees" ? "courses" : activeTab}.viewDetails`) && (
+                            <button
+                              onClick={() => setViewingItem({ item, type: activeTab === "courses" && coursesSubTab === "degrees" ? "degrees" : activeTab })}
+                              className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition cursor-pointer"
+                              title={`Inspect ${activeTab.slice(0, -1)}`}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          )}
+                          {hasPermission(`${activeTab === "degrees" ? "courses" : activeTab}.edit`) && (
+                            <button
+                              onClick={() => {
+                                if (activeTab === "courses" && coursesSubTab === "degrees") {
+                                  setEditingDegree(item);
+                                  setDegreeForm({
+                                    name: item.name || "",
+                                    shortName: item.shortName || "",
+                                    code: item.code || "",
+                                    level: item.level || "undergraduate",
+                                    typicalDuration: item.typicalDuration || "5.5 years",
+                                    description: item.description || "",
+                                    status: item.status || "active",
+                                  });
+                                  setShowDegreeModal(true);
+                                } else {
+                                  handleOpenEditCatalogItem(item);
+                                }
+                              }}
+                              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                              title="Edit"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {hasPermission(`${activeTab === "degrees" ? "courses" : activeTab}.delete`) && (
+                            <button
+                              onClick={() => handleDeleteCatalogItem(item)}
+                              className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2455,10 +2726,153 @@ const AdminDashborad = () => {
             </div>
           )}
 
+          {/* College Courses Tab */}
+          {activeTab === "college-courses" && (hasPermission("courses.view") || hasPermission("collegeCourses.view") || hasPermission("colleges.view")) && (
+            <CollegeCoursesTab hasPermission={hasPermission} />
+          )}
+
+          {/* Premium Plans Management Tab */}
+          {activeTab === "premium-plans" && (
+            <PremiumPlansTab hasPermission={hasPermission} isSuperAdmin={isSuperAdmin} />
+          )}
+
           {/* Email Templates Tab */}
-          {activeTab === "email-templates" && (
+          {activeTab === "email-templates" && hasPermission("emailTemplates.view") && (
             <EmailTemplatesTab
               onTemplatesUpdated={(count) => setTemplatesCount(count)}
+              onSelectSendTemplate={(tplId) => setActiveTab("send-email")}
+            />
+          )}
+
+          {/* Send Email Tab */}
+          {activeTab === "send-email" && hasPermission("emailTemplates.send") && (
+            <SendEmailTab />
+          )}
+
+          {/* Email History Tab */}
+          {activeTab === "email-history" && hasPermission("emailTemplates.view") && (
+            <EmailHistoryTab />
+          )}
+
+          {/* Contact Messages Tab */}
+          {activeTab === "contacts" && hasPermission("contacts.view") && (
+            <ContactsTab showToast={showToast} initialContactId={routeParamId} />
+          )}
+
+          {/* Counselling Management Module Tabs */}
+          {[
+            "counselling-dashboard",
+            "counselling",
+            "counsellors",
+            "counselling-assignments",
+            "counselling-sessions",
+            "counselling-appointments",
+            "counselling-followups",
+            "counselling-reports",
+          ].includes(activeTab) && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex items-center gap-1.5 overflow-x-auto">
+                {[
+                  { id: "counselling-dashboard", label: "Dashboard", icon: BarChart3, perm: "counsellingRequests.view" },
+                  { id: "counselling", label: "All Requests", icon: Headphones, perm: "counsellingRequests.view" },
+                  { id: "counsellors", label: "Counsellors", icon: Users, perm: "counsellingAssignments.view" },
+                  { id: "counselling-assignments", label: "Assignments", icon: UserCheck, perm: "counsellingAssignments.view" },
+                  { id: "counselling-sessions", label: "Sessions", icon: Layers, perm: "counsellingAssignments.view" },
+                  { id: "counselling-appointments", label: "Appointments", icon: Calendar, perm: "counsellingAssignments.view" },
+                  { id: "counselling-followups", label: "Follow-ups", icon: CheckSquare, perm: "counsellingAssignments.view" },
+                  { id: "counselling-reports", label: "Reports & Analytics", icon: FileSpreadsheet, perm: "counsellingRequests.view" },
+                ]
+                  .filter((p) => hasPermission(p.perm))
+                  .map((pill) => {
+                    const Icon = pill.icon;
+                    const isActive = activeTab === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setActiveTab(pill.id)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${isActive
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                          }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{pill.label}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+
+          {/* 1. Counselling Dashboard Tab */}
+          {activeTab === "counselling-dashboard" && hasPermission("counsellingRequests.view") && (
+            <CounsellingDashboardTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 2. All Counselling Requests Tab */}
+          {activeTab === "counselling" && hasPermission("counsellingRequests.view") && (
+            <CounsellingTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              initialRequestId={routeParamId}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 3. Counsellor Management Tab */}
+          {activeTab === "counsellors" && hasPermission("counsellingAssignments.view") && (
+            <CounsellorManagementTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 4. Counselling Assignments Tab */}
+          {activeTab === "counselling-assignments" && hasPermission("counsellingAssignments.view") && (
+            <CounsellingAssignmentsTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 4.5. Counselling Sessions (Cases) Tab */}
+          {activeTab === "counselling-sessions" && hasPermission("counsellingAssignments.view") && (
+            <CounsellingSessionsTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 5. Appointments & Sessions Tab */}
+          {activeTab === "counselling-appointments" && hasPermission("counsellingAssignments.view") && (
+            <AppointmentsSessionsTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 5.5. Counselling Follow-ups Tab */}
+          {activeTab === "counselling-followups" && hasPermission("counsellingAssignments.view") && (
+            <FollowUpsTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {/* 6. Counselling Reports Tab */}
+          {activeTab === "counselling-reports" && hasPermission("counsellingRequests.view") && (
+            <CounsellingReportsTab
+              showToast={showToast}
+              hasPermission={hasPermission}
+              onNavigateTab={setActiveTab}
             />
           )}
 

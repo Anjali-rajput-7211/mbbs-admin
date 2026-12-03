@@ -1,18 +1,45 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useImperativeHandle, forwardRef } from "react";
 
 // ==========================================
 // CKEDITOR 5 CLASSIC COMPONENT (BEGINNER FRIENDLY)
 // Renders rich text formatting toolbar for email descriptions
+// Supports imperative insertPlaceholder method for dynamic placeholders
 // ==========================================
 
-const CKEditorComponent = ({
-  value = "",
-  onChange,
-  placeholder = "Enter template description / content...",
-}) => {
+const CKEditorComponent = forwardRef((
+  {
+    value = "",
+    onChange,
+    placeholder = "Enter template description / content...",
+  },
+  ref
+) => {
   const containerRef = useRef(null);
   const editorInstanceRef = useRef(null);
   const isUpdatingFromPropRef = useRef(false);
+
+  useImperativeHandle(ref, () => ({
+    insertPlaceholder: (text) => {
+      if (editorInstanceRef.current) {
+        const editor = editorInstanceRef.current;
+        editor.model.change((writer) => {
+          const insertPosition = editor.model.document.selection.getFirstPosition();
+          writer.insertText(text, insertPosition);
+        });
+        editor.editing.view.focus();
+        if (onChange) {
+          onChange(editor.getData());
+        }
+      } else if (onChange) {
+        onChange((value || "") + text);
+      }
+    },
+    focus: () => {
+      if (editorInstanceRef.current) {
+        editorInstanceRef.current.editing.view.focus();
+      }
+    },
+  }));
 
   useEffect(() => {
     let isMounted = true;
@@ -110,6 +137,8 @@ const CKEditorComponent = ({
       <div ref={containerRef} />
     </div>
   );
-};
+});
+
+CKEditorComponent.displayName = "CKEditorComponent";
 
 export default CKEditorComponent;

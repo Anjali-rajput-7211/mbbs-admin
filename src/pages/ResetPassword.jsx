@@ -119,35 +119,42 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-72px)] flex items-center justify-center bg-gray-100 px-4">
-      <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl">
-        <h2 className="text-3xl font-bold text-center text-gray-800 mb-2">
-          Reset Password
-        </h2>
+    <div className="min-h-[calc(100vh-72px)] flex items-center justify-center bg-[#f4fbf9] px-4 py-8">
+      <div className="w-full max-w-md bg-white p-8 sm:p-10 rounded-[32px] shadow-sm border border-[#93e4c1]/50">
+        <div className="text-center mb-6">
+          <div className="w-12 h-12 rounded-2xl bg-[#dcf5eb] text-[#3baea0] flex items-center justify-center mx-auto mb-3 border border-[#93e4c1]">
+            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-black text-[#1f6f78] tracking-tight">
+            Reset Password
+          </h2>
+          <p className="text-xs text-[#118a7e] font-medium mt-1">
+            Create a secure new password for your administrative account.
+          </p>
+        </div>
 
-        <p className="text-center text-gray-500 mb-8">
-          Enter your new password below
-        </p>
-
-        <form onSubmit={handleResetPassword} className="space-y-5">
+        <form onSubmit={handleResetPassword} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Email
+            <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
+              Registered Email
             </label>
 
             <input
               type="email"
               name="email"
-              placeholder="Enter registered email"
+              placeholder="admin@medcounsel.org"
               value={formData.email}
               onChange={handleChange}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-pink-500"
+              className="w-full bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl px-4 py-3 outline-none focus:bg-white focus:border-[#3baea0] text-xs font-medium text-slate-800 transition"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
               New Password
             </label>
 
@@ -157,13 +164,13 @@ const ResetPassword = () => {
               placeholder="Minimum 6 characters"
               value={formData.newPassword}
               onChange={handleChange}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-pink-500"
+              className="w-full bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl px-4 py-3 outline-none focus:bg-white focus:border-[#3baea0] text-xs font-medium text-slate-800 transition"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
               Confirm Password
             </label>
 
@@ -173,7 +180,7 @@ const ResetPassword = () => {
               placeholder="Re-enter new password"
               value={formData.confirmPassword}
               onChange={handleChange}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-pink-500"
+              className="w-full bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl px-4 py-3 outline-none focus:bg-white focus:border-[#3baea0] text-xs font-medium text-slate-800 transition"
               required
             />
           </div>
@@ -181,19 +188,19 @@ const ResetPassword = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-gray-900 text-white py-3 rounded-lg font-semibold hover:bg-pink-600 disabled:opacity-50 transition"
+            className="w-full rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white py-3.5 font-bold text-xs shadow-md shadow-[#3baea0]/25 transition cursor-pointer active:scale-95 disabled:opacity-50"
           >
-            {loading ? "Updating..." : "Update Password"}
+            {loading ? "Updating Password..." : "Save New Password"}
           </button>
         </form>
 
-        <p className="text-center text-gray-600 mt-6">
+        <p className="text-center text-xs text-slate-500 font-medium mt-6">
           Remember your password?{" "}
           <Link
             to="/login"
-            className="text-pink-600 font-semibold hover:underline"
+            className="text-[#3baea0] font-bold hover:text-[#118a7e] hover:underline"
           >
-            Login
+            ← Back to Sign In
           </Link>
         </p>
       </div>
