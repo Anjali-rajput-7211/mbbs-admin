@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import CKEditorComponent from "./CKEditorComponent";
 
-const API = "http://localhost:5000";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 // Approved standard placeholders for MBBS Counselling templates
 const SYSTEM_PLACEHOLDERS = [

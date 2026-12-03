@@ -78,7 +78,9 @@ const ForgetPassword = () => {
       setLoading(true);
       const cleanEmail = email.trim().toLowerCase();
 
-      const response = await axios.post("http://localhost:5000/forget", {
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+      const response = await axios.post(`${API}/forget`, {
         email: cleanEmail,
       });
 
@@ -110,7 +112,9 @@ const ForgetPassword = () => {
       setLoading(true);
       const cleanEmail = email.trim().toLowerCase();
 
-      const response = await axios.post("http://localhost:5000/verify-otp", {
+      const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+      const response = await axios.post(`${API}/verify-otp`, {
         email: cleanEmail,
         otp: otp.trim(),
       });
