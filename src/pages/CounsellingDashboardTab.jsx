@@ -25,7 +25,7 @@ import {
   Repeat,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 export default function CounsellingDashboardTab({ setActiveTab, showToast }) {
   const [loading, setLoading] = useState(true);

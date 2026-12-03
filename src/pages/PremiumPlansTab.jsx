@@ -26,7 +26,7 @@ import {
   Check,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 export default function PremiumPlansTab({ hasPermission, isSuperAdmin: propIsSuperAdmin }) {
   const [activeSubTab, setActiveSubTab] = useState("plans"); // "plans" | "subscribers" | "payments"

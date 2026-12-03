@@ -39,7 +39,7 @@ import {
   Check,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 const STATUS_CONFIG = {
   scheduled: { label: "Scheduled", bg: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-500" },

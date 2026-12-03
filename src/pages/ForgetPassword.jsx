@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import AlertModal from "./AlertModal";
+import API from "../config/api";
 
 const ForgetPassword = () => {
   const navigate = useNavigate();
@@ -78,8 +79,6 @@ const ForgetPassword = () => {
       setLoading(true);
       const cleanEmail = email.trim().toLowerCase();
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
       const response = await axios.post(`${API}/forget`, {
         email: cleanEmail,
       });
@@ -111,8 +110,6 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
     try {
       setLoading(true);
       const cleanEmail = email.trim().toLowerCase();
-
-      const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
       const response = await axios.post(`${API}/verify-otp`, {
         email: cleanEmail,

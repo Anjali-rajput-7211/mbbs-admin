@@ -20,7 +20,7 @@ import {
 import doctorPhoto from "../assets/images/doctor_hero.jpg";
 import clinicImg from "../assets/medical_clinic.svg";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 const Login = () => {
   const navigate = useNavigate();

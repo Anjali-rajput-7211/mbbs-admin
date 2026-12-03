@@ -14,7 +14,7 @@ import {
   HelpCircle
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 const StudentVerificationModal = ({ student, onClose, onRefresh }) => {
   const [profileData, setProfileData] = useState(null);

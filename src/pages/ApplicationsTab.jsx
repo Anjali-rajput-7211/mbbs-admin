@@ -21,7 +21,7 @@ import {
   Send,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 export default function ApplicationsTab({ showToast, hasPermission }) {
   const [applications, setApplications] = useState([]);

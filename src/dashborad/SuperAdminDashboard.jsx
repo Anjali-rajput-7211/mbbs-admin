@@ -71,7 +71,7 @@ import CollegeCoursesTab from "../pages/CollegeCoursesTab";
 import doctorPhoto from "../assets/images/doctor_hero.jpg";
 import PremiumPlansTab from "../pages/PremiumPlansTab";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 const PERMISSION_OPTIONS = [
   // 1. Students

@@ -27,7 +27,7 @@ import {
   UserPlus,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 export default function CounsellorManagementTab({ showToast }) {
   const [counsellors, setCounsellors] = useState([]);

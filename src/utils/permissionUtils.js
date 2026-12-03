@@ -5,7 +5,7 @@
 
 import axios from "axios";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API from "../config/api";
 
 // SuperAdmin-only governance permissions (Admins never have these)
 const SUPERADMIN_ONLY_PERMS = [

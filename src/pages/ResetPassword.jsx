@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import AlertModal from "./AlertModal";
+import API from "../config/api";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
@@ -96,8 +97,6 @@ const ResetPassword = () => {
 
     try {
       setLoading(true);
-
-      const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
       const response = await axios.post(`${API}/reset`, {
         email: formData.email.trim().toLowerCase(),
