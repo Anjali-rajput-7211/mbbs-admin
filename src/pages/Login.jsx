@@ -20,7 +20,7 @@ import {
 import doctorPhoto from "../assets/images/doctor_hero.jpg";
 import clinicImg from "../assets/medical_clinic.svg";
 
-import API from "../config/api";
+import API, { STUDENT_PORTAL_URL } from "../config/api";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -72,7 +72,7 @@ const Login = () => {
     } else if (role === "admin") {
       navigate("/dashboard");
     } else if (role === "student" || role === "user") {
-      window.location.href = "http://localhost:3000/dashboard";
+      window.location.href = `${STUDENT_PORTAL_URL}/dashboard`;
     } else {
       navigate("/dashboard");
     }
@@ -165,7 +165,7 @@ const Login = () => {
 
         <div className="flex items-center gap-3">
           <a
-            href="http://localhost:3000"
+            href={STUDENT_PORTAL_URL}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold shadow-md shadow-[#3baea0]/20 transition-all active:scale-[0.98] cursor-pointer"
@@ -355,7 +355,7 @@ const Login = () => {
 
             <div className="pt-2">
               <a
-                href="http://localhost:3000/about"
+                href={`${STUDENT_PORTAL_URL}/about`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold shadow-md shadow-[#3baea0]/25 transition cursor-pointer"
